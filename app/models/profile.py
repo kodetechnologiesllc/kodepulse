@@ -10,4 +10,8 @@ class Profile(Base):
     name = Column(String, nullable=False)
     bio = Column(Text)
     phone = Column(String, unique=True, index=True)
+    email = Column(String)
+    linkedin = Column(String)
+    company = Column(String)
+    title = Column(String)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
