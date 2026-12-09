@@ -1,16 +1,20 @@
 from fastapi import FastAPI
+from fastapi.templating import Jinja2Templates
 from app.db import engine, Base
-from app.routers import webhook, profiles
-from app.routers import webhook, profiles, pages
+from app.routers import profiles, webhook
 
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="KØDE Pulse")
 
-app.include_router(webhook.router, prefix="/api")
-app.include_router(profiles.router, prefix="/api/profiles")
-app.include_router(pages.router)
+templates = Jinja2Templates(directory="app/templates")
 
-@app.get("/")
+# Inject templates into the router
+profiles.set_templates(templates)
+
+app.include_router(profiles.router)
+app.include_router(webhook.router, prefix="/api")
+
+@app.get("/health")
 def health():
-    return {"status": "KØDE Pulse is running"}
+    return {"status": "KODE Pulse is running"}

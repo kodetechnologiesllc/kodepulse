@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KODE Pulse</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background: #0a0a0a;
+      color: #f5f5f5;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 40px 20px;
+      min-height: 100vh;
+    }
+    .container { max-width: 680px; margin: 0 auto; }
+    h1 {
+      font-weight: 300;
+      letter-spacing: 4px;
+      font-size: 28px;
+      text-align: center;
+      margin-bottom: 8px;
+    }
+    .subtitle {
+      text-align: center;
+      color: #888;
+      font-size: 14px;
+      margin-bottom: 40px;
+      letter-spacing: 1px;
+    }
+    .card {
+      background: #111;
+      border: 1px solid #222;
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 20px;
+    }
+    form { display: flex; flex-direction: column; gap: 12px; }
+    input, textarea {
+      background: #1a1a1a;
+      border: 1px solid #333;
+      border-radius: 10px;
+      padding: 14px 16px;
+      color: #fff;
+      font-size: 15px;
+      outline: none;
+    }
+    input:focus, textarea:focus { border-color: #555; }
+    button {
+      background: #fff;
+      color: #000;
+      border: none;
+      border-radius: 10px;
+      padding: 14px;
+      font-weight: 600;
+      font-size: 15px;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    button:hover { opacity: 0.9; }
+    .profile-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 0;
+      border-bottom: 1px solid #222;
+    }
+    .profile-item a {
+      color: #fff;
+      text-decoration: none;
+      font-size: 16px;
+    }
+    .profile-item a:hover { opacity: 0.7; }
+    .delete-btn {
+      background: transparent;
+      color: #888;
+      border: 1px solid #333;
+      padding: 6px 14px;
+      font-size: 13px;
+      border-radius: 8px;
+    }
+    .delete-btn:hover { color: #fff; border-color: #555; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>KODE</h1>
+    <div class="subtitle">PULSE</div>
+
+    <div class="card">
+      <form method="post" action="/create">
+        <input name="name" placeholder="Name" required>
+        <input name="title" placeholder="Title">
+        <input name="company" placeholder="Company">
+        <input name="phone" placeholder="Phone">
+        <input name="email" placeholder="Email">
+        <input name="website" placeholder="Website">
+        <input name="linkedin" placeholder="LinkedIn URL">
+        <input name="twitter" placeholder="Twitter / X URL">
+        <input name="instagram" placeholder="Instagram URL">
+        <textarea name="bio" placeholder="Short bio" rows="3"></textarea>
+        <button type="submit">Create Card</button>
+      </form>
+    </div>
+
+    {% if profiles %}
+    <div class="card">
+      <h2 style="font-weight: 400; margin-top: 0;">Your Cards</h2>
+      {% for p in profiles %}
+      <div class="profile-item">
+        <a href="/p/{{ p.slug }}">{{ p.name }}</a>
+        <form method="post" action="/delete/{{ p.slug }}" style="margin: 0;">
+          <button type="submit" class="delete-btn" onclick="return confirm('Delete this card?')">Delete</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</body>
+</html>
