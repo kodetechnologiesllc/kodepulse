@@ -10,7 +10,6 @@ import secrets
 
 router = APIRouter()
 
-# templates will be injected from main
 templates = None
 
 def set_templates(t):
@@ -24,7 +23,6 @@ async def home(request: Request, db: Session = Depends(get_db)):
 
 @router.post("/create")
 async def create_profile(
-    request: Request,
     name: str = Form(...),
     title: str = Form(""),
     company: str = Form(""),
@@ -69,12 +67,11 @@ async def public_profile(slug: str, request: Request, db: Session = Depends(get_
     if not profile:
         raise HTTPException(status_code=404, detail="Card not found")
 
-    # QR code
     url = str(request.base_url) + f"p/{slug}"
-    qr = qrcode.QRCode(box_size=10, border=2)
+    qr = qrcode.QRCode(box_size=8, border=1)
     qr.add_data(url)
     qr.make(fit=True)
-    img = qr.make_image(fill_color="white", back_color="black")
+    img = qr.make_image(fill_color="white", back_color="#111111")
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     qr_b64 = base64.b64encode(buf.getvalue()).decode()

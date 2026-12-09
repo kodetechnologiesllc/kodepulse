@@ -9,7 +9,7 @@ app = FastAPI(title="KØDE Pulse")
 
 templates = Jinja2Templates(directory="app/templates")
 
-# Inject templates into the router
+# Inject templates into the profiles router
 profiles.set_templates(templates)
 
 app.include_router(profiles.router)
