@@ -1,83 +1,90 @@
-from fastapi import APIRouter, Depends, Request, Form, HTTPException
-from fastapi.responses import HTMLResponse, RedirectResponse
+import json
+import secrets
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
+from pydantic import BaseModel
+from typing import Optional
+
 from app.db import get_db
 from app.models.profile import Profile
-import qrcode
-import io
-import base64
-import secrets
+from app.models.temp_contact import TempContact
 
 router = APIRouter()
-
-templates = None
+templates = None  # will be set by main.py
 
 def set_templates(t):
     global templates
     templates = t
 
-@router.get("/", response_class=HTMLResponse)
-async def home(request: Request, db: Session = Depends(get_db)):
-    profiles = db.query(Profile).order_by(Profile.created_at.desc()).all()
-    return templates.TemplateResponse("index.html", {"request": request, "profiles": profiles})
+# ---------- Profile models & routes ----------
+class ProfileCreate(BaseModel):
+    name: str
+    title: Optional[str] = None
+    company: Optional[str] = None
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    website: Optional[str] = None
+    linkedin: Optional[str] = None
+    twitter: Optional[str] = None
+    instagram: Optional[str] = None
+    bio: Optional[str] = None
+    photo_url: Optional[str] = None
 
-@router.post("/create")
-async def create_profile(
-    name: str = Form(...),
-    title: str = Form(""),
-    company: str = Form(""),
-    phone: str = Form(""),
-    email: str = Form(""),
-    website: str = Form(""),
-    linkedin: str = Form(""),
-    twitter: str = Form(""),
-    instagram: str = Form(""),
-    bio: str = Form(""),
-    db: Session = Depends(get_db)
-):
-    slug = secrets.token_urlsafe(8)
-    profile = Profile(
-        slug=slug,
-        name=name,
-        title=title,
-        company=company,
-        phone=phone,
-        email=email,
-        website=website,
-        linkedin=linkedin,
-        twitter=twitter,
-        instagram=instagram,
-        bio=bio
-    )
-    db.add(profile)
+@router.post("/", response_model=dict)
+def create_profile(profile: ProfileCreate, db: Session = Depends(get_db)):
+    db_profile = Profile(**profile.dict())
+    db.add(db_profile)
     db.commit()
-    return RedirectResponse(url="/", status_code=303)
+    db.refresh(db_profile)
+    return {"id": db_profile.id, "message": "Profile created"}
 
-@router.post("/delete/{slug}")
-async def delete_profile(slug: str, db: Session = Depends(get_db)):
-    profile = db.query(Profile).filter(Profile.slug == slug).first()
-    if profile:
-        db.delete(profile)
-        db.commit()
-    return RedirectResponse(url="/", status_code=303)
-
-@router.get("/p/{slug}", response_class=HTMLResponse)
-async def public_profile(slug: str, request: Request, db: Session = Depends(get_db)):
-    profile = db.query(Profile).filter(Profile.slug == slug).first()
+@router.get("/{profile_id}")
+def get_profile(profile_id: int, db: Session = Depends(get_db)):
+    profile = db.query(Profile).filter(Profile.id == profile_id).first()
     if not profile:
-        raise HTTPException(status_code=404, detail="Card not found")
+        raise HTTPException(status_code=404, detail="Profile not found")
+    return profile
 
-    url = str(request.base_url) + f"p/{slug}"
-    qr = qrcode.QRCode(box_size=8, border=1)
-    qr.add_data(url)
-    qr.make(fit=True)
-    img = qr.make_image(fill_color="white", back_color="#111111")
-    buf = io.BytesIO()
-    img.save(buf, format="PNG")
-    qr_b64 = base64.b64encode(buf.getvalue()).decode()
+# ---------- Public HTML pages (keeps your current black UI working) ----------
+@router.get("/card/{profile_id}", response_class=HTMLResponse)
+async def public_card(request: Request, profile_id: int, db: Session = Depends(get_db)):
+    profile = db.query(Profile).filter(Profile.id == profile_id).first()
+    if not profile:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    return templates.TemplateResponse("card.html", {"request": request, "profile": profile})
 
-    return templates.TemplateResponse("profile.html", {
-        "request": request,
-        "profile": profile,
-        "qr": qr_b64
-    })
+@router.get("/create", response_class=HTMLResponse)
+async def create_page(request: Request):
+    return templates.TemplateResponse("create.html", {"request": request})
+
+# ---------- Temporary contact hold ----------
+@router.post("/save-temp")
+def save_temp_contact(profile: dict, db: Session = Depends(get_db)):
+    token = secrets.token_urlsafe(8)
+    temp = TempContact(
+        token=token,
+        profile_data=json.dumps(profile),
+        claimed=0
+    )
+    db.add(temp)
+    db.commit()
+    db.refresh(temp)
+    return {
+        "token": token,
+        "message": "Contact held. Install KODE Pulse to claim it."
+    }
+
+@router.get("/claim-temp/{token}")
+def claim_temp_contact(token: str, db: Session = Depends(get_db)):
+    temp = db.query(TempContact).filter(TempContact.token == token, TempContact.claimed == 0).first()
+    if not temp:
+        raise HTTPException(status_code=404, detail="Token not found or already claimed")
+    
+    temp.claimed = 1
+    db.commit()
+    
+    return {
+        "profile": json.loads(temp.profile_data),
+        "message": "Contact claimed successfully"
+    }

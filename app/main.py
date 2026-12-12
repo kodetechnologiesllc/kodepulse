@@ -12,7 +12,12 @@ templates = Jinja2Templates(directory="app/templates")
 # Inject templates into the profiles router
 profiles.set_templates(templates)
 
+# HTML pages stay at the root (keeps your current black UI working)
 app.include_router(profiles.router)
+
+# API routes (including the new temp contact ones) live under /api/profiles
+app.include_router(profiles.router, prefix="/api/profiles")
+
 app.include_router(webhook.router, prefix="/api")
 
 @app.get("/health")

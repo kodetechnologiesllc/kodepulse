@@ -59,21 +59,31 @@
       flex-wrap: wrap;
       gap: 8px;
       justify-content: center;
-      margin-bottom: 32px;
+      margin-bottom: 16px;
     }
-    .actions a {
+    .actions a, .save-btn {
       color: #fff;
       text-decoration: none;
       border: 1px solid #2a2a2a;
       padding: 8px 14px;
       border-radius: 20px;
       font-size: 13px;
+      background: transparent;
+      cursor: pointer;
+      font-family: inherit;
     }
-    .actions a:hover { border-color: #444; }
+    .actions a:hover, .save-btn:hover { border-color: #444; }
+    .save-btn {
+      background: #fff;
+      color: #000;
+      border: none;
+      font-weight: 600;
+      margin-top: 4px;
+    }
     .qr-wrap {
       width: 128px;
       height: 128px;
-      margin: 0 auto 16px;
+      margin: 20px auto 16px;
       background: #0a0a0a;
       border-radius: 14px;
       padding: 10px;
@@ -121,6 +131,8 @@
       {% if profile.instagram %}<a href="{{ profile.instagram }}" target="_blank">IG</a>{% endif %}
     </div>
 
+    <button class="save-btn" id="saveBtn">Save to KODE Pulse</button>
+
     <div class="qr-wrap">
       <img src="data:image/png;base64,{{ qr }}" alt="QR">
     </div>
@@ -128,5 +140,39 @@
 
     <div class="nfc">))) </div>
   </div>
+
+  <script>
+    document.getElementById("saveBtn").addEventListener("click", async () => {
+      const profileData = {
+        name: "{{ profile.name|e }}",
+        title: "{{ profile.title|default('')|e }}",
+        company: "{{ profile.company|default('')|e }}",
+        phone: "{{ profile.phone|default('')|e }}",
+        email: "{{ profile.email|default('')|e }}",
+        website: "{{ profile.website|default('')|e }}",
+        linkedin: "{{ profile.linkedin|default('')|e }}",
+        twitter: "{{ profile.twitter|default('')|e }}",
+        instagram: "{{ profile.instagram|default('')|e }}",
+        bio: "{{ profile.bio|default('')|e }}"
+      };
+
+      try {
+        const res = await fetch("/api/profiles/save-temp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(profileData)
+        });
+        const data = await res.json();
+        if (data.token) {
+          alert("Contact saved!\nToken: " + data.token + "\n\n(Later this will open the App Store)");
+        } else {
+          alert("Something went wrong");
+        }
+      } catch (err) {
+        alert("Error saving contact");
+        console.error(err);
+      }
+    });
+  </script>
 </body>
 </html>
