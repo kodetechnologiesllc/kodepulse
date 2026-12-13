@@ -1,36 +1,25 @@
-from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey
-from sqlalchemy.orm import relationship
-from datetime import datetime
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, Text
+from sqlalchemy.sql import func
 from app.db import Base
 
 class Profile(Base):
     __tablename__ = "profiles"
 
     id = Column(Integer, primary_key=True, index=True)
-    slug = Column(String, unique=True, index=True)
+    phone = Column(String, unique=True, index=True, nullable=False)
     name = Column(String, nullable=False)
     title = Column(String)
     company = Column(String)
-    phone = Column(String)
     email = Column(String)
     website = Column(String)
     bio = Column(Text)
-    linkedin = Column(String)
-    twitter = Column(String)
-    instagram = Column(String)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    avatar_url = Column(String)
 
-    connections = relationship("Connection", back_populates="profile")
+    # Visibility controls
+    show_email = Column(Boolean, default=False)
+    show_phone = Column(Boolean, default=False)
+    show_website = Column(Boolean, default=False)
+    show_bio = Column(Boolean, default=True)
 
-class Connection(Base):
-    __tablename__ = "connections"
-
-    id = Column(Integer, primary_key=True, index=True)
-    profile_id = Column(Integer, ForeignKey("profiles.id"))
-    visitor_name = Column(String)
-    visitor_email = Column(String)
-    visitor_phone = Column(String)
-    created_at = Column(DateTime, default=datetime.utcnow)
-
-    profile = relationship("Profile", back_populates="connections")
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
