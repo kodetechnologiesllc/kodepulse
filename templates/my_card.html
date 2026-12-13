@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>My Card — KODE Pulse</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #000; color: #fff; margin: 0; padding: 40px 20px; }
+        .container { max-width: 480px; margin: 0 auto; }
+        h1 { font-weight: 200; letter-spacing: 2px; text-align: center; margin-bottom: 8px; }
+        .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+        label { display: block; font-size: 13px; color: #888; margin-bottom: 6px; margin-top: 18px; }
+        input, textarea { width: 100%; padding: 12px; background: #111; border: 1px solid #333; color: #fff; border-radius: 8px; box-sizing: border-box; font-size: 15px; }
+        textarea { min-height: 80px; resize: vertical; }
+        .check { display: flex; align-items: center; margin-top: 12px; }
+        .check input { width: auto; margin-right: 10px; }
+        button { width: 100%; margin-top: 28px; padding: 14px; background: #fff; color: #000; border: none; border-radius: 8px; font-weight: 500; font-size: 16px; cursor: pointer; }
+        .preview { margin-top: 40px; text-align: center; }
+        .preview a, .copy-btn { color: #fff; text-decoration: none; font-size: 15px; display: inline-block; margin: 8px; }
+        .copy-btn { background: #222; padding: 10px 16px; border-radius: 8px; cursor: pointer; border: none; color: #fff; }
+        .saved { color: #4ade80; text-align: center; margin-top: 16px; font-size: 14px; }
+        a { color: #888; text-decoration: none; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="top">
+            <a href="/">Home</a>
+            <a href="/logout">Logout</a>
+        </div>
+        <h1>MY CARD</h1>
+        {% if request.query_params.get('saved') %}
+            <div class="saved">Card saved — it’s live.</div>
+        {% endif %}
+        <form method="post" action="/my-card">
+            <label>Name</label>
+            <input type="text" name="name" value="{{ profile.name }}" required>
+
+            <label>Title</label>
+            <input type="text" name="title" value="{{ profile.title or '' }}">
+
+            <label>Company</label>
+            <input type="text" name="company" value="{{ profile.company or '' }}">
+
+            <label>Email</label>
+            <input type="email" name="email" value="{{ profile.email or '' }}">
+
+            <label>Phone</label>
+            <input type="text" name="phone" value="{{ profile.phone or '' }}">
+
+            <label>Website</label>
+            <input type="url" name="website" value="{{ profile.website or '' }}">
+
+            <label>Instagram</label>
+            <input type="text" name="instagram" value="{{ profile.instagram or '' }}" placeholder="@username or full URL">
+
+            <label>Facebook</label>
+            <input type="text" name="facebook" value="{{ profile.facebook or '' }}" placeholder="username or full URL">
+
+            <label>Twitter / X</label>
+            <input type="text" name="twitter" value="{{ profile.twitter or '' }}" placeholder="@username or full URL">
+
+            <label>LinkedIn</label>
+            <input type="text" name="linkedin" value="{{ profile.linkedin or '' }}" placeholder="username or full URL">
+
+            <label>Bio</label>
+            <textarea name="bio">{{ profile.bio or '' }}</textarea>
+
+            <div class="check"><input type="checkbox" name="show_email" {% if profile.show_email %}checked{% endif %}> Show email</div>
+            <div class="check"><input type="checkbox" name="show_phone" {% if profile.show_phone %}checked{% endif %}> Show phone</div>
+            <div class="check"><input type="checkbox" name="show_website" {% if profile.show_website %}checked{% endif %}> Show website</div>
+            <div class="check"><input type="checkbox" name="show_instagram" {% if profile.show_instagram %}checked{% endif %}> Show Instagram</div>
+            <div class="check"><input type="checkbox" name="show_facebook" {% if profile.show_facebook %}checked{% endif %}> Show Facebook</div>
+            <div class="check"><input type="checkbox" name="show_twitter" {% if profile.show_twitter %}checked{% endif %}> Show Twitter</div>
+            <div class="check"><input type="checkbox" name="show_linkedin" {% if profile.show_linkedin %}checked{% endif %}> Show LinkedIn</div>
+            <div class="check"><input type="checkbox" name="show_bio" {% if profile.show_bio %}checked{% endif %}> Show bio</div>
+
+            <button type="submit">Save Card</button>
+        </form>
+
+        <div class="preview">
+            <a href="/p/{{ profile.id }}" target="_blank">View public card →</a>
+            <button class="copy-btn" onclick="copyLink()">Copy link</button>
+        </div>
+    </div>
+    <script>
+        function copyLink() {
+            const url = window.location.origin + "/p/{{ profile.id }}";
+            navigator.clipboard.writeText(url).then(() => {
+                alert("Link copied!");
+            });
+        }
+    </script>
+</body>
+</html>

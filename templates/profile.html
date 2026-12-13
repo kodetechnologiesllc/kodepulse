@@ -1,225 +1,66 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ profile.name }} | KODE Pulse</title>
+    <title>{{ profile.name }} — KODE Pulse</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
-            background: #0a0a0a;
-            color: #f5f5f5;
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 24px 16px;
-            -webkit-font-smoothing: antialiased;
-        }
-        .container {
-            max-width: 400px;
-            width: 100%;
-        }
-        .brand {
-            text-align: center;
-            margin-bottom: 32px;
-            letter-spacing: 0.35em;
-            font-size: 11px;
-            font-weight: 400;
-            color: #888;
-            text-transform: uppercase;
-        }
-        .card {
-            background: #111;
-            border: 1px solid #2a2a2a;
-            border-radius: 16px;
-            aspect-ratio: 1.586 / 1;
-            padding: 28px 24px;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            position: relative;
-            box-shadow: 0 8px 32px rgba(0,0,0,0.4);
-            margin-bottom: 28px;
-        }
-        .card-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-        }
-        .logo {
-            font-size: 13px;
-            letter-spacing: 0.28em;
-            font-weight: 500;
-            color: #fff;
-        }
-        .pulse {
-            font-size: 10px;
-            letter-spacing: 0.2em;
-            color: #666;
-            text-transform: uppercase;
-        }
-        .name {
-            font-size: 26px;
-            font-weight: 500;
-            letter-spacing: -0.02em;
-            margin-bottom: 4px;
-            line-height: 1.1;
-        }
-        .title {
-            font-size: 13px;
-            color: #aaa;
-            letter-spacing: 0.02em;
-            margin-bottom: 2px;
-        }
-        .company {
-            font-size: 13px;
-            color: #fff;
-            letter-spacing: 0.01em;
-        }
-        .reveal {
-            margin-top: 16px;
-            padding-top: 16px;
-            border-top: 1px solid #222;
-            display: none;
-        }
-        .reveal.active { display: block; }
-        .contact-item {
-            font-size: 13px;
-            color: #ccc;
-            margin: 6px 0;
-            letter-spacing: 0.01em;
-        }
-        .actions {
-            display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
-            justify-content: center;
-        }
-        .btn {
-            background: transparent;
-            border: 1px solid #333;
-            color: #fff;
-            padding: 10px 16px;
-            border-radius: 8px;
-            font-size: 12px;
-            letter-spacing: 0.04em;
-            text-transform: uppercase;
-            cursor: pointer;
-            text-decoration: none;
-            display: inline-block;
-            transition: border-color 0.2s, background 0.2s;
-        }
-        .btn:hover {
-            border-color: #555;
-            background: #1a1a1a;
-        }
-        .qr-section {
-            text-align: center;
-            margin-top: 24px;
-        }
-        .qr-section img {
-            width: 120px;
-            height: 120px;
-            background: #fff;
-            padding: 6px;
-            border-radius: 8px;
-        }
-        .qr-label {
-            font-size: 10px;
-            color: #666;
-            letter-spacing: 0.15em;
-            margin-top: 8px;
-            text-transform: uppercase;
-        }
-        .footer-brand {
-            text-align: center;
-            margin-top: 32px;
-            font-size: 10px;
-            letter-spacing: 0.3em;
-            color: #555;
-            text-transform: uppercase;
-        }
+        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #000; color: #fff; margin: 0; padding: 40px 20px; }
+        .card { max-width: 420px; margin: 0 auto; text-align: center; }
+        h1 { font-weight: 300; font-size: 32px; margin: 0 0 4px 0; letter-spacing: -0.5px; }
+        .title { color: #888; font-size: 16px; margin-bottom: 24px; }
+        .bio { font-size: 15px; line-height: 1.5; color: #ccc; margin: 24px 0; }
+        .links { margin-top: 32px; }
+        .links a { display: block; margin: 12px 0; color: #fff; text-decoration: none; font-size: 15px; }
+        .links a:hover { text-decoration: underline; }
+        .qr { margin: 40px auto; }
+        .qr img { width: 180px; height: 180px; background: #fff; padding: 12px; border-radius: 12px; }
+        .footer { margin-top: 40px; font-size: 12px; color: #444; }
     </style>
 </head>
 <body>
-    <div class="container">
-        <div class="brand">KODE Technologies</div>
+    <div class="card">
+        <h1>{{ profile.name }}</h1>
+        {% if profile.title or profile.company %}
+            <div class="title">
+                {% if profile.title %}{{ profile.title }}{% endif %}
+                {% if profile.title and profile.company %} · {% endif %}
+                {% if profile.company %}{{ profile.company }}{% endif %}
+            </div>
+        {% endif %}
 
-        <div class="card" id="card">
-            <div class="card-header">
-                <div class="logo">KODE</div>
-                <div class="pulse">Pulse</div>
-            </div>
-            <div>
-                <div class="name">{{ profile.name }}</div>
-                {% if profile.title %}<div class="title">{{ profile.title }}</div>{% endif %}
-                {% if profile.company %}<div class="company">{{ profile.company }}</div>{% endif %}
-            </div>
-            <div class="reveal" id="reveal">
-                {% if profile.bio and profile.show_bio %}
-                    <div class="contact-item">{{ profile.bio }}</div>
-                {% endif %}
-                {% if profile.email and profile.show_email %}
-                    <div class="contact-item">{{ profile.email }}</div>
-                {% endif %}
-                {% if profile.phone and profile.show_phone %}
-                    <div class="contact-item">{{ profile.phone }}</div>
-                {% endif %}
-                {% if profile.website and profile.show_website %}
-                    <div class="contact-item">{{ profile.website }}</div>
-                {% endif %}
-            </div>
+        {% if profile.show_bio and profile.bio %}
+            <div class="bio">{{ profile.bio }}</div>
+        {% endif %}
+
+        <div class="links">
+            {% if profile.show_email and profile.email %}
+                <a href="mailto:{{ profile.email }}">{{ profile.email }}</a>
+            {% endif %}
+            {% if profile.show_phone and profile.phone %}
+                <a href="tel:{{ profile.phone }}">{{ profile.phone }}</a>
+            {% endif %}
+            {% if profile.show_website and profile.website %}
+                <a href="{{ profile.website }}" target="_blank">Website</a>
+            {% endif %}
+            {% if profile.show_instagram and profile.instagram %}
+                <a href="{{ profile.instagram if 'http' in profile.instagram else 'https://instagram.com/' + profile.instagram.lstrip('@') }}" target="_blank">Instagram</a>
+            {% endif %}
+            {% if profile.show_facebook and profile.facebook %}
+                <a href="{{ profile.facebook if 'http' in profile.facebook else 'https://facebook.com/' + profile.facebook }}" target="_blank">Facebook</a>
+            {% endif %}
+            {% if profile.show_twitter and profile.twitter %}
+                <a href="{{ profile.twitter if 'http' in profile.twitter else 'https://x.com/' + profile.twitter.lstrip('@') }}" target="_blank">Twitter / X</a>
+            {% endif %}
+            {% if profile.show_linkedin and profile.linkedin %}
+                <a href="{{ profile.linkedin if 'http' in profile.linkedin else 'https://linkedin.com/in/' + profile.linkedin }}" target="_blank">LinkedIn</a>
+            {% endif %}
         </div>
 
-        <div class="actions">
-            <button class="btn" onclick="document.getElementById('reveal').classList.toggle('active')">Reveal</button>
-            <a class="btn" href="tel:{{ profile.phone or '' }}">Call</a>
-            <a class="btn" href="mailto:{{ profile.email or '' }}">Email</a>
-            <a class="btn" href="sms:{{ profile.phone or '' }}">Message</a>
-            <button class="btn" onclick="shareCard()">Share</button>
-            <button class="btn" onclick="saveContact()">Save Contact</button>
+        <div class="qr">
+            <img src="data:image/png;base64,{{ qr }}" alt="QR Code">
         </div>
 
-        <div class="qr-section">
-            <img src="data:image/png;base64,{{ qr }}" alt="QR">
-            <div class="qr-label">Scan to share</div>
-        </div>
-
-        <div class="footer-brand">KODE Pulse</div>
+        <div class="footer">KODE Pulse</div>
     </div>
-
-    <script>
-        function shareCard() {
-            if (navigator.share) {
-                navigator.share({
-                    title: '{{ profile.name }}',
-                    text: 'Connect via KODE Pulse',
-                    url: window.location.href
-                });
-            } else {
-                navigator.clipboard.writeText(window.location.href);
-                alert('Link copied');
-            }
-        }
-        function saveContact() {
-            const vcard = `BEGIN:VCARD
-VERSION:3.0
-FN:{{ profile.name }}
-ORG:{{ profile.company or '' }}
-TITLE:{{ profile.title or '' }}
-TEL:{{ profile.phone or '' }}
-EMAIL:{{ profile.email or '' }}
-URL:{{ profile.website or '' }}
-END:VCARD`;
-            const blob = new Blob([vcard], { type: 'text/vcard' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = '{{ profile.name | replace(" ", "_") }}.vcf';
-            a.click();
-        }
-    </script>
 </body>
 </html>

@@ -10,10 +10,21 @@ class Profile(Base):
     name = Column(String, nullable=False)
     title = Column(String)
     company = Column(String)
-    email = Column(String)
+    email = Column(String, unique=True, index=True)
     website = Column(String)
     bio = Column(Text)
     avatar_url = Column(String)
+    instagram = Column(String, nullable=True)
+    facebook = Column(String, nullable=True)
+    twitter = Column(String, nullable=True)
+    linkedin = Column(String, nullable=True)
+    show_instagram = Column(Boolean, default=True)
+    show_facebook = Column(Boolean, default=True)
+    show_twitter = Column(Boolean, default=True)
+    show_linkedin = Column(Boolean, default=True)
+
+    # Auth (simple for now)
+    password_hash = Column(String)
 
     # Visibility controls
     show_email = Column(Boolean, default=False)

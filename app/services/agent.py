@@ -1,29 +1,30 @@
-import httpx
+from openai import AsyncOpenAI
 from app.config import settings
 
-async def generate_reply(profile_name: str, profile_bio: str, user_message: str) -> str:
-    if not settings.OPENAI_API_KEY:
-        return f"Hi! I'm the agent for {profile_name}. (Add your OpenAI key to .env)"
+client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY) if settings.OPENAI_API_KEY else None
 
-    prompt = f"""You are the personal agent for {profile_name}.
-Bio: {profile_bio or "No bio provided"}
+async def generate_reply(profile_name: str, profile_title: str, profile_company: str, profile_bio: str, user_message: str) -> str:
+    if not client:
+        return f"Hi! I'm the agent for {profile_name}. You said: \"{user_message}\""
 
-Someone just texted you. Introduce {profile_name} naturally and helpfully based on the message.
+    system = f"""You are the personal AI agent for {profile_name}.
+Title: {profile_title or 'Not specified'}
+Company: {profile_company or 'Not specified'}
+Bio: {profile_bio or 'Not specified'}
 
-User message: {user_message}
+Reply briefly, helpfully, and in their voice. Keep responses short (1-3 sentences)."""
 
-Keep the reply short, friendly, and useful."""
-
-    async with httpx.AsyncClient() as client:
-        response = await client.post(
-            "https://api.openai.com/v1/chat/completions",
-            headers={"Authorization": f"Bearer {settings.OPENAI_API_KEY}"},
-            json={
-                "model": "gpt-4o-mini",
-                "messages": [{"role": "user", "content": prompt}],
-                "max_tokens": 150,
-            },
-            timeout=30.0,
+    try:
+        response = await client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": system},
+                {"role": "user", "content": user_message}
+            ],
+            max_tokens=150,
+            temperature=0.7
         )
-        response.raise_for_status()
-        return response.json()["choices"][0]["message"]["content"].strip()
+        return response.choices[0].message.content.strip()
+    except Exception as e:
+        print(f"OpenAI error: {e}")
+        return f"Hi! I'm {profile_name}'s agent. How can I help?"
