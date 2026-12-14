@@ -1,5 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Depends, HTTPException, Request, Form
+from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models.profile import Profile
@@ -91,7 +91,6 @@ def profile_page(phone: str, db: Session = Depends(get_db)):
                             <div class="back-name">{profile.name}</div>
                             <div class="back-title">{profile.title or ""}{f" · {profile.company}" if profile.company else ""}</div>
                             {f'<div class="back-item"><a href="mailto:{profile.email}">{profile.email}</a></div>' if profile.email else ""}
-                            {f'<div class="back-item"><a href="{profile.linkedin}" target="_blank">LinkedIn</a></div>' if profile.linkedin else ""}
                             <div class="back-item"><a href="tel:{profile.phone}">{profile.phone}</a></div>
                         </div>
                     </div>
@@ -105,3 +104,71 @@ def profile_page(phone: str, db: Session = Depends(get_db)):
     </html>
     """
     return html
+
+@router.get("/my-card", response_class=HTMLResponse)
+def my_card_page(request: Request, db: Session = Depends(get_db)):
+    # Simple version — replace with your real auth later
+    # For now it just loads the first profile so you can edit
+    profile = db.query(Profile).first()
+    if not profile:
+        return HTMLResponse("<h1>No profile found</h1>")
+
+    html = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <title>Edit Card — KØDE Pulse</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <style>
+            body {{ font-family: -apple-system, BlinkMacSystemFont, sans-serif; background:#0a0a0a; color:#fff; padding:40px; }}
+            form {{ max-width:500px; margin:auto; }}
+            input, textarea {{ width:100%; padding:12px; margin:8px 0; border-radius:8px; border:none; background:#1a1a1a; color:#fff; }}
+            button {{ background:#fff; color:#000; padding:14px 32px; border:none; border-radius:30px; font-weight:500; cursor:pointer; }}
+        </style>
+    </head>
+    <body>
+        <form method="post" action="/my-card">
+            <h1>Edit Your Card</h1>
+            <input name="name" value="{profile.name or ''}" placeholder="Name" required>
+            <input name="title" value="{profile.title or ''}" placeholder="Title">
+            <input name="company" value="{profile.company or ''}" placeholder="Company">
+            <input name="email" value="{profile.email or ''}" placeholder="Email">
+            <input name="website" value="{profile.website or ''}" placeholder="Website">
+            <textarea name="bio" placeholder="Bio">{profile.bio or ''}</textarea>
+            <button type="submit">Save</button>
+        </form>
+    </body>
+    </html>
+    """
+    return html
+
+@router.post("/my-card")
+def update_my_card(
+    name: str = Form(...),
+    title: str = Form(None),
+    company: str = Form(None),
+    email: str = Form(None),
+    website: str = Form(None),
+    bio: str = Form(None),
+    db: Session = Depends(get_db)
+):
+    # Simple version — replace with real logged-in user later
+    profile = db.query(Profile).first()
+    if not profile:
+        raise HTTPException(status_code=404, detail="Profile not found")
+
+    # Only check email uniqueness if it changed
+    if email and email != profile.email:
+        existing = db.query(Profile).filter(Profile.email == email).first()
+        if existing:
+            raise HTTPException(status_code=400, detail="Email already in use")
+
+    profile.name = name
+    profile.title = title
+    profile.company = company
+    profile.email = email or None
+    profile.website = website
+    profile.bio = bio
+
+    db.commit()
+    return RedirectResponse(url="/my-card?saved=1", status_code=303)

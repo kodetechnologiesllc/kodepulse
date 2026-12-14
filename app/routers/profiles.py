@@ -55,6 +55,11 @@ def create_profile(profile: ProfileCreate, db: Session = Depends(get_db)):
     if existing:
         raise HTTPException(status_code=400, detail="Profile with this phone already exists")
 
+    if profile.email:
+        existing_email = db.query(Profile).filter(Profile.email == profile.email).first()
+        if existing_email:
+            raise HTTPException(status_code=400, detail="Email already in use")
+
     db_profile = Profile(**profile.dict())
     db.add(db_profile)
     db.commit()
@@ -75,6 +80,17 @@ def update_profile(profile_id: int, updates: ProfileUpdate, db: Session = Depend
         raise HTTPException(status_code=404, detail="Profile not found")
 
     update_data = updates.dict(exclude_unset=True)
+
+    if "email" in update_data and update_data["email"] and update_data["email"] != profile.email:
+        existing = db.query(Profile).filter(Profile.email == update_data["email"]).first()
+        if existing:
+            raise HTTPException(status_code=400, detail="Email already in use")
+
+    if "phone" in update_data and update_data["phone"] and update_data["phone"] != profile.phone:
+        existing = db.query(Profile).filter(Profile.phone == update_data["phone"]).first()
+        if existing:
+            raise HTTPException(status_code=400, detail="Phone already in use")
+
     for key, value in update_data.items():
         setattr(profile, key, value)
 
