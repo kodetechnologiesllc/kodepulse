@@ -36,7 +36,7 @@ def public_profile(request: Request, profile_id: int, db: Session = Depends(get_
     if not profile:
         raise HTTPException(status_code=404, detail="Profile not found")
 
-    # Use the live Render URL in production (change this later if needed)
+    # Works on both localhost and Render
     profile_url = str(request.base_url) + f"p/{profile_id}"
     qr = qrcode.QRCode(version=1, box_size=10, border=2)
     qr.add_data(profile_url)
