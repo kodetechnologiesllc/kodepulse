@@ -36,7 +36,8 @@ def public_profile(request: Request, profile_id: int, db: Session = Depends(get_
     if not profile:
         raise HTTPException(status_code=404, detail="Profile not found")
 
-    profile_url = f"http://127.0.0.1:8000/p/{profile_id}"
+    # Use the live Render URL in production (change this later if needed)
+    profile_url = str(request.base_url) + f"p/{profile_id}"
     qr = qrcode.QRCode(version=1, box_size=10, border=2)
     qr.add_data(profile_url)
     qr.make(fit=True)
@@ -63,7 +64,7 @@ def my_card(request: Request, profile = Depends(get_current_profile)):
 @app.post("/my-card")
 async def update_my_card(request: Request, db: Session = Depends(get_db), profile = Depends(get_current_profile)):
     if not profile:
-            return RedirectResponse(url="/my-card?saved=1", status_code=303)
+        return RedirectResponse(url="/auth/login", status_code=303)
     form = await request.form()
     profile.name = form.get("name")
     profile.title = form.get("title") or None
@@ -86,7 +87,7 @@ async def update_my_card(request: Request, db: Session = Depends(get_db), profil
     profile.show_bio = form.get("show_bio") == "on"
 
     db.commit()
-    return RedirectResponse(url="/my-card", status_code=303)
+    return RedirectResponse(url="/my-card?saved=1", status_code=303)
 
 @app.get("/logout")
 def logout():
