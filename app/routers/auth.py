@@ -73,32 +73,26 @@ async def register(
     return RedirectResponse(url="/auth/login", status_code=303)
 
 @router.get("/login", response_class=HTMLResponse)
-def login_page(request: Request):
-    error = request.query_params.get("error")
-    msg = ""
-    if error == "invalid":
-        msg = "<p style='color:#ff5555; text-align:center; margin-bottom:16px;'>Invalid email or password</p>"
-
-    return f"""
+def login_page():
+    return """
     <!DOCTYPE html>
     <html>
     <head>
         <title>Log In — KODE Pulse</title>
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <style>
-            body {{ font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #000; color: #fff; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }}
-            .box {{ width: 100%; max-width: 360px; padding: 40px 24px; }}
-            h1 {{ font-weight: 200; letter-spacing: 2px; text-align: center; margin-bottom: 32px; }}
-            input {{ width: 100%; padding: 14px; margin-bottom: 16px; background: #111; border: 1px solid #333; color: #fff; border-radius: 8px; box-sizing: border-box; font-size: 16px; }}
-            button {{ width: 100%; padding: 14px; background: #fff; color: #000; border: none; border-radius: 8px; font-weight: 500; font-size: 16px; cursor: pointer; }}
-            .link {{ text-align: center; margin-top: 20px; color: #888; font-size: 14px; }}
-            a {{ color: #fff; }}
+            body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #000; color: #fff; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+            .box { width: 100%; max-width: 360px; padding: 40px 24px; text-align: center; }
+            h1 { font-weight: 200; letter-spacing: 2px; margin-bottom: 32px; }
+            input { width: 100%; padding: 14px; margin-bottom: 16px; background: #111; border: 1px solid #333; color: #fff; border-radius: 8px; box-sizing: border-box; font-size: 16px; }
+            button { width: 100%; padding: 14px; background: #fff; color: #000; border: none; border-radius: 8px; font-weight: 500; font-size: 16px; cursor: pointer; }
+            .link { margin-top: 20px; color: #888; font-size: 14px; }
+            a { color: #fff; }
         </style>
     </head>
     <body>
         <div class="box">
             <h1>KODE PULSE</h1>
-            {msg}
             <form method="post" action="/auth/login">
                 <input type="email" name="email" placeholder="Email" required>
                 <input type="password" name="password" placeholder="Password" required>
