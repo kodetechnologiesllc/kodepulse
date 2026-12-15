@@ -16,6 +16,14 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         return False
     return pwd_context.verify(plain_password, hashed_password)
 
+# ------------------- TEMPORARY DB RESET (delete after use) -------------------
+@router.get("/reset-db")
+def reset_db(db: Session = Depends(get_db)):
+    from app.db import Base, engine
+    Base.metadata.drop_all(bind=engine)
+    Base.metadata.create_all(bind=engine)
+    return {"status": "database reset — register a new account now"}
+
 # ------------------- REGISTER -------------------
 @router.get("/register", response_class=HTMLResponse)
 def register_page():
@@ -82,15 +90,12 @@ def register(
     password: str = Form(...),
     db: Session = Depends(get_db)
 ):
-    print(f"REGISTER attempt: {email}")
     if db.query(Profile).filter(Profile.email == email).first():
         return RedirectResponse(url="/auth/register?error=email", status_code=303)
     if db.query(Profile).filter(Profile.phone == phone).first():
         return RedirectResponse(url="/auth/register?error=phone", status_code=303)
 
     hashed = get_password_hash(password)
-    print(f"Hashed password length: {len(hashed)}")
-
     user = Profile(
         name=name,
         phone=phone,
@@ -99,7 +104,6 @@ def register(
     )
     db.add(user)
     db.commit()
-    print(f"User created: {email}")
     return RedirectResponse(url="/auth/login?registered=1", status_code=303)
 
 # ------------------- LOGIN -------------------
@@ -172,21 +176,15 @@ def login(
     password: str = Form(...),
     db: Session = Depends(get_db)
 ):
-    print(f"LOGIN attempt: {email}")
     try:
         user = db.query(Profile).filter(Profile.email == email).first()
-        if not user:
-            print("User not found")
+        if not user or not user.hashed_password:
             return RedirectResponse(url="/auth/login?error=invalid", status_code=303)
 
-        print(f"User found. Hashed password exists: {bool(user.hashed_password)}")
-        if not user.hashed_password or not verify_password(password, user.hashed_password):
-            print("Password mismatch")
+        if not verify_password(password, user.hashed_password):
             return RedirectResponse(url="/auth/login?error=invalid", status_code=303)
 
-        print("Login successful")
         return RedirectResponse(url="/my-card", status_code=303)
 
-    except Exception as e:
-        print(f"LOGIN ERROR: {str(e)}")
+    except Exception:
         return RedirectResponse(url="/auth/login?error=server", status_code=303)
