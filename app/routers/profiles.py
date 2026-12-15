@@ -1,138 +1,111 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Form, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
-from pydantic import BaseModel
-from typing import Optional
 from app.db import get_db
 from app.models.profile import Profile
 
 router = APIRouter()
 
-class ProfileCreate(BaseModel):
-    phone: str
-    name: str
-    title: Optional[str] = None
-    company: Optional[str] = None
-    email: Optional[str] = None
-    website: Optional[str] = None
-    bio: Optional[str] = None
-    show_email: bool = False
-    show_phone: bool = False
-    show_website: bool = False
-    show_bio: bool = True
+# ------------------- MY CARD -------------------
+@router.get("/my-card", response_class=HTMLResponse)
+def my_card(db: Session = Depends(get_db)):
+    # Temporary: hardcode the email until sessions are added
+    user = db.query(Profile).filter(Profile.email == "kodetechnologiesllc@yahoo.com").first()
 
-class ProfileUpdate(BaseModel):
-    name: Optional[str] = None
-    title: Optional[str] = None
-    company: Optional[str] = None
-    email: Optional[str] = None
-    website: Optional[str] = None
-    bio: Optional[str] = None
-    show_email: Optional[bool] = None
-    show_phone: Optional[bool] = None
-    show_website: Optional[bool] = None
-    show_bio: Optional[bool] = None
+    if not user:
+        return RedirectResponse(url="/auth/login", status_code=303)
 
-def profile_to_dict(p: Profile) -> dict:
-    return {
-        "id": p.id,
-        "phone": p.phone,
-        "name": p.name,
-        "title": p.title,
-        "company": p.company,
-        "email": p.email,
-        "website": p.website,
-        "bio": p.bio,
-        "avatar_url": p.avatar_url,
-        "show_email": p.show_email,
-        "show_phone": p.show_phone,
-        "show_website": p.show_website,
-        "show_bio": p.show_bio,
-    }
+    return f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <title>My Card — KODE Pulse</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <style>
+            body {{ font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #000; color: #fff; margin: 0; padding: 40px 20px; }}
+            .card {{ max-width: 380px; margin: 0 auto; background: #111; border-radius: 20px; padding: 40px 24px; text-align: center; border: 1px solid #222; }}
+            .name {{ font-size: 28px; font-weight: 300; letter-spacing: 1px; margin-bottom: 6px; }}
+            .title {{ color: #aaa; font-size: 16px; margin-bottom: 4px; }}
+            .company {{ color: #888; font-size: 15px; margin-bottom: 16px; }}
+            .bio {{ color: #ccc; font-size: 15px; line-height: 1.5; margin: 20px 0; }}
+            .socials {{ color: #aaa; font-size: 14px; margin-top: 16px; }}
+            .edit-btn {{ display: inline-block; margin-top: 30px; padding: 12px 24px; background: #fff; color: #000; text-decoration: none; border-radius: 8px; font-weight: 500; }}
+        </style>
+    </head>
+    <body>
+        <div class="card">
+            <div class="name">{user.name or ""}</div>
+            <div class="title">{user.title or ""}</div>
+            <div class="company">{user.company or ""}</div>
+            <div class="bio">{user.bio or ""}</div>
+            <div class="socials">{user.socials or ""}</div>
+            <a href="/edit-card" class="edit-btn">Edit Card</a>
+        </div>
+    </body>
+    </html>
+    """
 
-@router.post("/")
-def create_profile(profile: ProfileCreate, db: Session = Depends(get_db)):
-    existing = db.query(Profile).filter(Profile.phone == profile.phone).first()
-    if existing:
-        raise HTTPException(status_code=400, detail="Profile with this phone already exists")
+# ------------------- EDIT CARD -------------------
+@router.get("/edit-card", response_class=HTMLResponse)
+def edit_card_page(db: Session = Depends(get_db)):
+    user = db.query(Profile).filter(Profile.email == "kodetechnologiesllc@yahoo.com").first()
+    if not user:
+        return RedirectResponse(url="/auth/login", status_code=303)
 
-    if profile.email:
-        existing_email = db.query(Profile).filter(Profile.email == profile.email).first()
-        if existing_email:
-            raise HTTPException(status_code=400, detail="Email already in use")
+    return f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <title>Edit Card — KODE Pulse</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <style>
+            body {{ font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #000; color: #fff; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }}
+            .box {{ width: 100%; max-width: 380px; padding: 40px 24px; }}
+            h1 {{ font-weight: 200; letter-spacing: 2px; text-align: center; margin-bottom: 32px; }}
+            input, textarea {{ width: 100%; padding: 14px; margin-bottom: 16px; background: #111; border: 1px solid #333; color: #fff; border-radius: 8px; box-sizing: border-box; font-size: 16px; font-family: inherit; }}
+            textarea {{ height: 100px; resize: vertical; }}
+            button {{ width: 100%; padding: 14px; background: #fff; color: #000; border: none; border-radius: 8px; font-weight: 500; font-size: 16px; cursor: pointer; }}
+        </style>
+    </head>
+    <body>
+        <div class="box">
+            <h1>EDIT CARD</h1>
+            <form method="post" action="/update-card">
+                <input type="text" name="name" placeholder="Name" value="{user.name or ''}">
+                <input type="text" name="title" placeholder="Title" value="{user.title or ''}">
+                <input type="text" name="company" placeholder="Company" value="{user.company or ''}">
+                <textarea name="bio" placeholder="Bio">{user.bio or ''}</textarea>
+                <input type="text" name="socials" placeholder="Socials (Instagram, LinkedIn, etc.)" value="{user.socials or ''}">
+                <button type="submit">Save Card</button>
+            </form>
+        </div>
+    </body>
+    </html>
+    """
 
-    db_profile = Profile(**profile.dict())
-    db.add(db_profile)
+@router.post("/update-card")
+def update_card(
+    name: str = Form(None),
+    title: str = Form(None),
+    company: str = Form(None),
+    bio: str = Form(None),
+    socials: str = Form(None),
+    db: Session = Depends(get_db)
+):
+    user = db.query(Profile).filter(Profile.email == "kodetechnologiesllc@yahoo.com").first()
+    if not user:
+        return RedirectResponse(url="/auth/login", status_code=303)
+
+    if name is not None:
+        user.name = name
+    if title is not None:
+        user.title = title
+    if company is not None:
+        user.company = company
+    if bio is not None:
+        user.bio = bio
+    if socials is not None:
+        user.socials = socials
+
     db.commit()
-    db.refresh(db_profile)
-    return profile_to_dict(db_profile)
-
-@router.get("/{profile_id}")
-def get_profile(profile_id: int, db: Session = Depends(get_db)):
-    profile = db.query(Profile).filter(Profile.id == profile_id).first()
-    if not profile:
-        raise HTTPException(status_code=404, detail="Profile not found")
-    return profile_to_dict(profile)
-
-@router.put("/{profile_id}")
-def update_profile(profile_id: int, updates: ProfileUpdate, db: Session = Depends(get_db)):
-    profile = db.query(Profile).filter(Profile.id == profile_id).first()
-    if not profile:
-        raise HTTPException(status_code=404, detail="Profile not found")
-
-    update_data = updates.dict(exclude_unset=True)
-
-    if "email" in update_data and update_data["email"] and update_data["email"] != profile.email:
-        existing = db.query(Profile).filter(Profile.email == update_data["email"]).first()
-        if existing:
-            raise HTTPException(status_code=400, detail="Email already in use")
-
-    if "phone" in update_data and update_data["phone"] and update_data["phone"] != profile.phone:
-        existing = db.query(Profile).filter(Profile.phone == update_data["phone"]).first()
-        if existing:
-            raise HTTPException(status_code=400, detail="Phone already in use")
-
-    for key, value in update_data.items():
-        setattr(profile, key, value)
-
-    db.commit()
-    db.refresh(profile)
-    return profile_to_dict(profile)
-
-@router.get("/phone/{phone}")
-def get_profile_by_phone(phone: str, db: Session = Depends(get_db)):
-    profile = db.query(Profile).filter(Profile.phone == phone).first()
-    if not profile:
-        raise HTTPException(status_code=404, detail="Profile not found")
-    return profile_to_dict(profile)
-
-@router.post("/save-contact/{profile_id}")
-def save_contact(profile_id: int, db: Session = Depends(get_db)):
-    # Temporary: uses first profile as owner until real auth is wired
-    owner = db.query(Profile).first()
-    if not owner:
-        raise HTTPException(status_code=401, detail="Not logged in")
-
-    target = db.query(Profile).filter(Profile.id == profile_id).first()
-    if not target:
-        raise HTTPException(status_code=404, detail="Profile not found")
-
-    # Prevent saving yourself
-    if owner.id == target.id:
-        raise HTTPException(status_code=400, detail="Cannot save yourself")
-
-    # Check if already saved (requires Contact model)
-    try:
-        from app.models.profile import Contact
-        existing = db.query(Contact).filter(
-            Contact.owner_id == owner.id,
-            Contact.saved_profile_id == target.id
-        ).first()
-        if existing:
-            return {"status": "already_saved"}
-
-        contact = Contact(owner_id=owner.id, saved_profile_id=target.id)
-        db.add(contact)
-        db.commit()
-        return {"status": "saved"}
-    except ImportError:
-        return {"status": "contact_model_missing"}
+    return RedirectResponse(url="/my-card", status_code=303)
