@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 from passlib.context import CryptContext
-from app.db import get_db
+from app.db import get_db, Base, engine
 from app.models.profile import Profile
 
 router = APIRouter()
@@ -14,15 +14,30 @@ def get_password_hash(password: str) -> str:
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     if not hashed_password:
         return False
-    return pwd_context.verify(plain_password, hashed_password)
+    try:
+        return pwd_context.verify(plain_password, hashed_password)
+    except Exception:
+        return False
 
-# ------------------- TEMPORARY DB RESET (delete after use) -------------------
+# ------------------- TEMPORARY DEBUG / RESET -------------------
 @router.get("/reset-db")
-def reset_db(db: Session = Depends(get_db)):
-    from app.db import Base, engine
+def reset_db():
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
-    return {"status": "database reset — register a new account now"}
+    return {"status": "database wiped and recreated"}
+
+@router.get("/debug-users")
+def debug_users(db: Session = Depends(get_db)):
+    users = db.query(Profile).all()
+    return [
+        {
+            "id": u.id,
+            "email": u.email,
+            "has_password": bool(u.hashed_password),
+            "hash_start": u.hashed_password[:15] + "..." if u.hashed_password else None
+        }
+        for u in users
+    ]
 
 # ------------------- REGISTER -------------------
 @router.get("/register", response_class=HTMLResponse)
@@ -41,11 +56,6 @@ def register_page():
             button { width: 100%; padding: 14px; background: #fff; color: #000; border: none; border-radius: 8px; font-weight: 500; font-size: 16px; cursor: pointer; }
             .link { text-align: center; margin-top: 20px; color: #888; font-size: 14px; }
             a { color: #fff; }
-            .password-wrapper { position: relative; }
-            .password-wrapper input { padding-right: 44px; }
-            .eye-toggle { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); cursor: pointer; opacity: 0.6; }
-            .eye-toggle:hover { opacity: 1; }
-            .eye-toggle svg { width: 20px; height: 20px; stroke: #fff; fill: none; stroke-width: 2; }
         </style>
     </head>
     <body>
@@ -53,31 +63,13 @@ def register_page():
             <h1>KODE PULSE</h1>
             <form method="post" action="/auth/register">
                 <input type="text" name="name" placeholder="Your Name" required>
-                <input type="tel" name="phone" placeholder="Phone (+1...)" required>
+                <input type="tel" name="phone" placeholder="Phone" required>
                 <input type="email" name="email" placeholder="Email" required>
-                <div class="password-wrapper">
-                    <input type="password" name="password" placeholder="Password" required>
-                    <span class="eye-toggle" onclick="togglePassword(this)">
-                        <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                    </span>
-                </div>
+                <input type="password" name="password" placeholder="Password" required>
                 <button type="submit">Create Account</button>
             </form>
             <div class="link">Already have one? <a href="/auth/login">Log in</a></div>
         </div>
-        <script>
-        function togglePassword(el) {
-            const input = el.previousElementSibling;
-            const svg = el.querySelector('svg');
-            if (input.type === 'password') {
-                input.type = 'text';
-                svg.innerHTML = `<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>`;
-            } else {
-                input.type = 'password';
-                svg.innerHTML = `<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>`;
-            }
-        }
-        </script>
     </body>
     </html>
     """
@@ -90,21 +82,19 @@ def register(
     password: str = Form(...),
     db: Session = Depends(get_db)
 ):
+    print(f"=== REGISTER: {email} ===")
     if db.query(Profile).filter(Profile.email == email).first():
-        return RedirectResponse(url="/auth/register?error=email", status_code=303)
-    if db.query(Profile).filter(Profile.phone == phone).first():
-        return RedirectResponse(url="/auth/register?error=phone", status_code=303)
+        print("Email already exists")
+        return RedirectResponse(url="/auth/register", status_code=303)
 
     hashed = get_password_hash(password)
-    user = Profile(
-        name=name,
-        phone=phone,
-        email=email,
-        hashed_password=hashed
-    )
+    print(f"Hash created, length={len(hashed)}")
+
+    user = Profile(name=name, phone=phone, email=email, hashed_password=hashed)
     db.add(user)
     db.commit()
-    return RedirectResponse(url="/auth/login?registered=1", status_code=303)
+    print("User saved successfully")
+    return RedirectResponse(url="/auth/login", status_code=303)
 
 # ------------------- LOGIN -------------------
 @router.get("/login", response_class=HTMLResponse)
@@ -112,9 +102,9 @@ def login_page(request: Request):
     error = request.query_params.get("error")
     msg = ""
     if error == "invalid":
-        msg = "<p style='color:#ff5555; text-align:center; margin-bottom:16px;'>Invalid email or password</p>"
+        msg = "<p style='color:#ff5555;text-align:center;'>Invalid email or password</p>"
     elif error == "server":
-        msg = "<p style='color:#ff5555; text-align:center; margin-bottom:16px;'>Something went wrong. Try again.</p>"
+        msg = "<p style='color:#ff5555;text-align:center;'>Server error — check logs</p>"
 
     return f"""
     <!DOCTYPE html>
@@ -130,11 +120,6 @@ def login_page(request: Request):
             button {{ width: 100%; padding: 14px; background: #fff; color: #000; border: none; border-radius: 8px; font-weight: 500; font-size: 16px; cursor: pointer; }}
             .link {{ text-align: center; margin-top: 20px; color: #888; font-size: 14px; }}
             a {{ color: #fff; }}
-            .password-wrapper {{ position: relative; }}
-            .password-wrapper input {{ padding-right: 44px; }}
-            .eye-toggle {{ position: absolute; right: 12px; top: 50%; transform: translateY(-50%); cursor: pointer; opacity: 0.6; }}
-            .eye-toggle:hover {{ opacity: 1; }}
-            .eye-toggle svg {{ width: 20px; height: 20px; stroke: #fff; fill: none; stroke-width: 2; }}
         </style>
     </head>
     <body>
@@ -143,29 +128,11 @@ def login_page(request: Request):
             {msg}
             <form method="post" action="/auth/login">
                 <input type="email" name="email" placeholder="Email" required>
-                <div class="password-wrapper">
-                    <input type="password" name="password" placeholder="Password" required>
-                    <span class="eye-toggle" onclick="togglePassword(this)">
-                        <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                    </span>
-                </div>
+                <input type="password" name="password" placeholder="Password" required>
                 <button type="submit">Log In</button>
             </form>
             <div class="link">Don't have an account? <a href="/auth/register">Create one</a></div>
         </div>
-        <script>
-        function togglePassword(el) {{
-            const input = el.previousElementSibling;
-            const svg = el.querySelector('svg');
-            if (input.type === 'password') {{
-                input.type = 'text';
-                svg.innerHTML = `<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>`;
-            }} else {{
-                input.type = 'password';
-                svg.innerHTML = `<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>`;
-            }}
-        }}
-        </script>
     </body>
     </html>
     """
@@ -176,15 +143,21 @@ def login(
     password: str = Form(...),
     db: Session = Depends(get_db)
 ):
+    print(f"=== LOGIN attempt: {email} ===")
     try:
         user = db.query(Profile).filter(Profile.email == email).first()
-        if not user or not user.hashed_password:
+        if not user:
+            print("User not found")
             return RedirectResponse(url="/auth/login?error=invalid", status_code=303)
 
+        print(f"User found. has_password={bool(user.hashed_password)}")
         if not verify_password(password, user.hashed_password):
+            print("Password did not match")
             return RedirectResponse(url="/auth/login?error=invalid", status_code=303)
 
+        print("Login SUCCESS")
         return RedirectResponse(url="/my-card", status_code=303)
 
-    except Exception:
+    except Exception as e:
+        print(f"LOGIN CRASH: {type(e).__name__}: {str(e)}")
         return RedirectResponse(url="/auth/login?error=server", status_code=303)
