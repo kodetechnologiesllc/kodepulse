@@ -104,3 +104,35 @@ def get_profile_by_phone(phone: str, db: Session = Depends(get_db)):
     if not profile:
         raise HTTPException(status_code=404, detail="Profile not found")
     return profile_to_dict(profile)
+
+@router.post("/save-contact/{profile_id}")
+def save_contact(profile_id: int, db: Session = Depends(get_db)):
+    # Temporary: uses first profile as owner until real auth is wired
+    owner = db.query(Profile).first()
+    if not owner:
+        raise HTTPException(status_code=401, detail="Not logged in")
+
+    target = db.query(Profile).filter(Profile.id == profile_id).first()
+    if not target:
+        raise HTTPException(status_code=404, detail="Profile not found")
+
+    # Prevent saving yourself
+    if owner.id == target.id:
+        raise HTTPException(status_code=400, detail="Cannot save yourself")
+
+    # Check if already saved (requires Contact model)
+    try:
+        from app.models.profile import Contact
+        existing = db.query(Contact).filter(
+            Contact.owner_id == owner.id,
+            Contact.saved_profile_id == target.id
+        ).first()
+        if existing:
+            return {"status": "already_saved"}
+
+        contact = Contact(owner_id=owner.id, saved_profile_id=target.id)
+        db.add(contact)
+        db.commit()
+        return {"status": "saved"}
+    except ImportError:
+        return {"status": "contact_model_missing"}
