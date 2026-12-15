@@ -14,6 +14,20 @@ def get_password_hash(password: str) -> str:
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     return pwd_context.verify(plain_password, hashed_password)
 
+# ------------------- TEMPORARY RESET (delete this later) -------------------
+@router.get("/reset-password-temp")
+def reset_password_temp(
+    email: str,
+    new_password: str,
+    db: Session = Depends(get_db)
+):
+    user = db.query(Profile).filter(Profile.email == email).first()
+    if not user:
+        return {"error": "user not found"}
+    user.hashed_password = get_password_hash(new_password)
+    db.commit()
+    return {"status": "password updated", "email": email}
+
 # ------------------- REGISTER PAGE -------------------
 @router.get("/register", response_class=HTMLResponse)
 def register_page():
@@ -182,7 +196,6 @@ def login(
 
         # Success
         response = RedirectResponse(url="/my-card", status_code=303)
-        # TODO: set session cookie here when you add sessions
         return response
 
     except Exception as e:
