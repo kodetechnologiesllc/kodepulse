@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 from passlib.context import CryptContext
-from app.db import get_db, Base, engine
+from app.db import get_db
 from app.models.profile import Profile
 
 router = APIRouter()
@@ -18,10 +18,6 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         return pwd_context.verify(plain_password, hashed_password)
     except Exception:
         return False
-
-# One-time schema fix (remove these two lines after login works)
-Base.metadata.drop_all(bind=engine)
-Base.metadata.create_all(bind=engine)
 
 @router.get("/register", response_class=HTMLResponse)
 def register_page():
@@ -58,7 +54,7 @@ def register_page():
     """
 
 @router.post("/register")
-def register(
+async def register(
     name: str = Form(...),
     phone: str = Form(...),
     email: str = Form(...),
@@ -115,12 +111,15 @@ def login_page(request: Request):
     """
 
 @router.post("/login")
-def login(
-    email: str = Form(...),
-    password: str = Form(...),
-    db: Session = Depends(get_db)
-):
+async def login(request: Request, db: Session = Depends(get_db)):
     try:
+        form = await request.form()
+        email = form.get("email")
+        password = form.get("password")
+
+        if not email or not password:
+            return RedirectResponse(url="/auth/login?error=invalid", status_code=303)
+
         user = db.query(Profile).filter(Profile.email == email).first()
         if not user or not verify_password(password, user.hashed_password or ""):
             return RedirectResponse(url="/auth/login?error=invalid", status_code=303)
