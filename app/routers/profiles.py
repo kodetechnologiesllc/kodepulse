@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, Depends, Form
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 from app.db import get_db
@@ -9,8 +9,7 @@ router = APIRouter()
 # ------------------- MY CARD -------------------
 @router.get("/my-card", response_class=HTMLResponse)
 def my_card(db: Session = Depends(get_db)):
-    # Temporary: hardcode the email until sessions are added
-    user = db.query(Profile).filter(Profile.email == "kodetechnologiesllc@yahoo.com").first()
+    user = db.query(Profile).order_by(Profile.id.desc()).first()
 
     if not user:
         return RedirectResponse(url="/auth/login", status_code=303)
@@ -48,7 +47,7 @@ def my_card(db: Session = Depends(get_db)):
 # ------------------- EDIT CARD -------------------
 @router.get("/edit-card", response_class=HTMLResponse)
 def edit_card_page(db: Session = Depends(get_db)):
-    user = db.query(Profile).filter(Profile.email == "kodetechnologiesllc@yahoo.com").first()
+    user = db.query(Profile).order_by(Profile.id.desc()).first()
     if not user:
         return RedirectResponse(url="/auth/login", status_code=303)
 
@@ -92,7 +91,7 @@ def update_card(
     socials: str = Form(None),
     db: Session = Depends(get_db)
 ):
-    user = db.query(Profile).filter(Profile.email == "kodetechnologiesllc@yahoo.com").first()
+    user = db.query(Profile).order_by(Profile.id.desc()).first()
     if not user:
         return RedirectResponse(url="/auth/login", status_code=303)
 
