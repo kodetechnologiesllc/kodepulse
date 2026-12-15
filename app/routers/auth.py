@@ -19,27 +19,10 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     except Exception:
         return False
 
-# ------------------- TEMPORARY DEBUG / RESET -------------------
-@router.get("/reset-db")
-def reset_db():
-    Base.metadata.drop_all(bind=engine)
-    Base.metadata.create_all(bind=engine)
-    return {"status": "database wiped and recreated"}
+# One-time schema fix (remove these two lines after login works)
+Base.metadata.drop_all(bind=engine)
+Base.metadata.create_all(bind=engine)
 
-@router.get("/debug-users")
-def debug_users(db: Session = Depends(get_db)):
-    users = db.query(Profile).all()
-    return [
-        {
-            "id": u.id,
-            "email": u.email,
-            "has_password": bool(u.hashed_password),
-            "hash_start": u.hashed_password[:15] + "..." if u.hashed_password else None
-        }
-        for u in users
-    ]
-
-# ------------------- REGISTER -------------------
 @router.get("/register", response_class=HTMLResponse)
 def register_page():
     return """
@@ -82,29 +65,23 @@ def register(
     password: str = Form(...),
     db: Session = Depends(get_db)
 ):
-    print(f"=== REGISTER: {email} ===")
     if db.query(Profile).filter(Profile.email == email).first():
-        print("Email already exists")
+        return RedirectResponse(url="/auth/register", status_code=303)
+    if db.query(Profile).filter(Profile.phone == phone).first():
         return RedirectResponse(url="/auth/register", status_code=303)
 
     hashed = get_password_hash(password)
-    print(f"Hash created, length={len(hashed)}")
-
     user = Profile(name=name, phone=phone, email=email, hashed_password=hashed)
     db.add(user)
     db.commit()
-    print("User saved successfully")
     return RedirectResponse(url="/auth/login", status_code=303)
 
-# ------------------- LOGIN -------------------
 @router.get("/login", response_class=HTMLResponse)
 def login_page(request: Request):
     error = request.query_params.get("error")
     msg = ""
     if error == "invalid":
-        msg = "<p style='color:#ff5555;text-align:center;'>Invalid email or password</p>"
-    elif error == "server":
-        msg = "<p style='color:#ff5555;text-align:center;'>Server error — check logs</p>"
+        msg = "<p style='color:#ff5555; text-align:center; margin-bottom:16px;'>Invalid email or password</p>"
 
     return f"""
     <!DOCTYPE html>
@@ -143,21 +120,14 @@ def login(
     password: str = Form(...),
     db: Session = Depends(get_db)
 ):
-    print(f"=== LOGIN attempt: {email} ===")
     try:
         user = db.query(Profile).filter(Profile.email == email).first()
-        if not user:
-            print("User not found")
+        if not user or not verify_password(password, user.hashed_password or ""):
             return RedirectResponse(url="/auth/login?error=invalid", status_code=303)
 
-        print(f"User found. has_password={bool(user.hashed_password)}")
-        if not verify_password(password, user.hashed_password):
-            print("Password did not match")
-            return RedirectResponse(url="/auth/login?error=invalid", status_code=303)
-
-        print("Login SUCCESS")
-        return RedirectResponse(url="/my-card", status_code=303)
-
+        response = RedirectResponse(url="/my-card", status_code=303)
+        response.set_cookie(key="user_id", value=str(user.id), httponly=True)
+        return response
     except Exception as e:
-        print(f"LOGIN CRASH: {type(e).__name__}: {str(e)}")
-        return RedirectResponse(url="/auth/login?error=server", status_code=303)
+        print(f"LOGIN ERROR: {type(e).__name__}: {e}")
+        return RedirectResponse(url="/auth/login?error=invalid", status_code=303)
