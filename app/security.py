@@ -1,4 +1,5 @@
 import re
+from urllib.parse import urlparse
 from passlib.context import CryptContext
 
 pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
@@ -21,13 +22,25 @@ _HANDLE = re.compile(r"^[A-Za-z0-9_.\-]{1,64}$")
 _HTTP_URL = re.compile(r"^https?://[^\s<>\"']+$", re.I)
 
 
+_HOST = re.compile(r"^(?=.{1,253}$)([A-Za-z0-9](?:[A-Za-z0-9\-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$")
+
+
 def clean_web_url(value: str | None) -> str | None:
+    """Only ever store real http(s) links with a proper domain (e.g. usekodepulse.com)."""
     v = (value or "").strip()
     if not v:
         return None
     if "://" not in v:
         v = "https://" + v
-    return v[:300] if _HTTP_URL.match(v) else None
+    if not _HTTP_URL.match(v):
+        return None
+    try:
+        parsed = urlparse(v)
+        host = parsed.hostname or ""
+        parsed.port  # raises ValueError on junk like https://javascript:alert(1)
+    except ValueError:
+        return None
+    return v[:300] if _HOST.match(host) else None
 
 
 def clean_social(value: str | None, base_url: str) -> str | None:
