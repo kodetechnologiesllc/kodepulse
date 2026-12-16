@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.db import get_db
 from app.deps import get_current_profile
-from app.models.profile import Profile
+from app.models.profile import Contact, Profile
 from app.security import clean_social, clean_web_url
 from app.templating import templates
 
@@ -37,13 +37,102 @@ def _qr_base64(url: str) -> str:
 
 
 @router.get("/p/{profile_id}", response_class=HTMLResponse)
-def public_profile(request: Request, profile_id: int, db: Session = Depends(get_db)):
+def public_profile(
+    request: Request,
+    profile_id: int,
+    db: Session = Depends(get_db),
+    viewer: Profile | None = Depends(get_current_profile),
+):
     profile = db.query(Profile).filter(Profile.id == profile_id).first()
     if not profile:
         raise HTTPException(status_code=404, detail="Profile not found")
+
+    saved = bool(
+        viewer
+        and db.query(Contact)
+        .filter(Contact.owner_id == viewer.id, Contact.saved_profile_id == profile.id)
+        .first()
+    )
     base = settings.PUBLIC_BASE_URL.rstrip("/") or str(request.base_url).rstrip("/")
     return templates.TemplateResponse(
-        request, "profile.html", {"profile": profile, "qr": _qr_base64(f"{base}/p/{profile.id}")}
+        request,
+        "profile.html",
+        {
+            "profile": profile,
+            "qr": _qr_base64(f"{base}/p/{profile.id}"),
+            "viewer": viewer,
+            "is_own": bool(viewer and viewer.id == profile.id),
+            "saved": saved,
+        },
+    )
+
+
+# ------------------- PULSE WALLET -------------------
+@router.post("/wallet/save/{profile_id}")
+def wallet_save(
+    request: Request,
+    profile_id: int,
+    db: Session = Depends(get_db),
+    viewer: Profile | None = Depends(get_current_profile),
+):
+    if not viewer:
+        # Remember where they were, send them to log in, then bring them back to save it.
+        request.session["next"] = f"/p/{profile_id}"
+        return RedirectResponse("/auth/login", status_code=303)
+    if viewer.id == profile_id or not db.query(Profile).filter(Profile.id == profile_id).first():
+        return RedirectResponse(f"/p/{profile_id}", status_code=303)
+
+    exists = (
+        db.query(Contact)
+        .filter(Contact.owner_id == viewer.id, Contact.saved_profile_id == profile_id)
+        .first()
+    )
+    if not exists:
+        db.add(Contact(owner_id=viewer.id, saved_profile_id=profile_id))
+        db.commit()
+    return RedirectResponse(f"/p/{profile_id}?saved=1", status_code=303)
+
+
+@router.post("/wallet/remove/{profile_id}")
+def wallet_remove(
+    profile_id: int,
+    db: Session = Depends(get_db),
+    viewer: Profile | None = Depends(get_current_profile),
+):
+    if not viewer:
+        return RedirectResponse("/auth/login", status_code=303)
+    db.query(Contact).filter(
+        Contact.owner_id == viewer.id, Contact.saved_profile_id == profile_id
+    ).delete()
+    db.commit()
+    return RedirectResponse("/wallet", status_code=303)
+
+
+@router.get("/wallet", response_class=HTMLResponse)
+def wallet(
+    request: Request,
+    q: str = "",
+    db: Session = Depends(get_db),
+    viewer: Profile | None = Depends(get_current_profile),
+):
+    if not viewer:
+        request.session["next"] = "/wallet"
+        return RedirectResponse("/auth/login", status_code=303)
+
+    query = (
+        db.query(Profile, Contact)
+        .join(Contact, Contact.saved_profile_id == Profile.id)
+        .filter(Contact.owner_id == viewer.id)
+    )
+    term = q.strip()
+    if term:
+        like = f"%{term}%"
+        query = query.filter(
+            Profile.name.ilike(like) | Profile.company.ilike(like) | Profile.title.ilike(like)
+        )
+    rows = query.order_by(Contact.created_at.desc()).all()
+    return templates.TemplateResponse(
+        request, "wallet.html", {"viewer": viewer, "rows": rows, "q": term}
     )
 
 

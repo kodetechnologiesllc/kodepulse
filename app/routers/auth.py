@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models.profile import Profile
-from app.security import hash_password, verify_password
+from app.security import hash_password, safe_next, verify_password
 from app.templating import templates
 
 router = APIRouter()
@@ -54,7 +54,7 @@ def register(
         return RedirectResponse("/auth/register?error=exists", status_code=303)
 
     request.session["profile_id"] = user.id
-    return RedirectResponse("/my-card", status_code=303)
+    return RedirectResponse(safe_next(request.session.pop("next", None)), status_code=303)
 
 
 @router.get("/login", response_class=HTMLResponse)
@@ -68,4 +68,4 @@ def login(request: Request, email: str = Form(""), password: str = Form(""), db:
     if not user or not verify_password(password, user.password_hash):
         return RedirectResponse("/auth/login?error=invalid", status_code=303)
     request.session["profile_id"] = user.id
-    return RedirectResponse("/my-card", status_code=303)
+    return RedirectResponse(safe_next(request.session.pop("next", None)), status_code=303)

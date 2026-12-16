@@ -14,6 +14,9 @@
         .links a:hover { text-decoration: underline; }
         .qr { margin: 40px auto; }
         .qr img { width: 180px; height: 180px; background: #fff; padding: 12px; border-radius: 12px; }
+        .save-btn { display: inline-block; margin-top: 28px; padding: 13px 28px; background: #fff; color: #000; border: none; border-radius: 8px; font-weight: 500; font-size: 15px; cursor: pointer; text-decoration: none; }
+        .saved-note { margin-top: 28px; color: #4ade80; font-size: 14px; }
+        .wallet-link { display: block; margin-top: 14px; color: #888; font-size: 13px; text-decoration: none; }
         .footer { margin-top: 40px; font-size: 12px; color: #444; }
     </style>
 </head>
@@ -55,6 +58,19 @@
                 <a href="{{ profile.linkedin if 'http' in profile.linkedin else 'https://linkedin.com/in/' + profile.linkedin }}" target="_blank">LinkedIn</a>
             {% endif %}
         </div>
+
+        {% if not is_own %}
+            {% if saved %}
+                <div class="saved-note">Saved to your Pulse Wallet</div>
+                <a class="wallet-link" href="/wallet">Open Pulse Wallet</a>
+            {% else %}
+                <form method="post" action="/wallet/save/{{ profile.id }}">
+                    <button class="save-btn" type="submit">Save to Pulse Wallet</button>
+                </form>
+            {% endif %}
+        {% else %}
+            <a class="wallet-link" href="/my-card">This is your card. Edit it</a>
+        {% endif %}
 
         <div class="qr">
             <img src="data:image/png;base64,{{ qr }}" alt="QR Code">

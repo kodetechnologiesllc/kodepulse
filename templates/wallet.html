@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Pulse Wallet — KODE Pulse</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #000; color: #fff; margin: 0; padding: 40px 20px; }
+        .container { max-width: 480px; margin: 0 auto; }
+        .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+        .top a { color: #888; text-decoration: none; font-size: 14px; }
+        h1 { font-weight: 200; letter-spacing: 2px; text-align: center; margin: 0 0 6px 0; }
+        .count { text-align: center; color: #888; font-size: 14px; margin-bottom: 24px; }
+        form.search { display: flex; gap: 8px; margin-bottom: 20px; }
+        input { flex: 1; padding: 12px; background: #111; border: 1px solid #333; color: #fff; border-radius: 8px; font-size: 15px; box-sizing: border-box; }
+        .search button { padding: 0 18px; background: #fff; color: #000; border: none; border-radius: 8px; font-weight: 500; cursor: pointer; }
+        .card { display: flex; justify-content: space-between; align-items: center; background: #111; border: 1px solid #222; border-radius: 16px; padding: 18px 20px; margin-bottom: 12px; }
+        .card a.who { color: #fff; text-decoration: none; display: block; }
+        .name { font-size: 17px; font-weight: 300; letter-spacing: 0.5px; }
+        .meta { color: #888; font-size: 13px; margin-top: 4px; }
+        .remove { background: none; border: none; color: #666; font-size: 13px; cursor: pointer; padding: 6px; }
+        .remove:hover { color: #f87171; }
+        .empty { text-align: center; color: #888; line-height: 1.6; margin-top: 40px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="top">
+            <a href="/my-card">My Card</a>
+            <a href="/logout">Logout</a>
+        </div>
+        <h1>PULSE WALLET</h1>
+        <div class="count">{{ rows|length }} saved {{ "card" if rows|length == 1 else "cards" }}</div>
+
+        <form class="search" method="get" action="/wallet">
+            <input type="text" name="q" value="{{ q }}" placeholder="Search name, company or title">
+            <button type="submit">Search</button>
+        </form>
+
+        {% for profile, contact in rows %}
+        <div class="card">
+            <a class="who" href="/p/{{ profile.id }}">
+                <div class="name">{{ profile.name }}</div>
+                <div class="meta">
+                    {% if profile.title %}{{ profile.title }}{% endif %}{% if profile.title and profile.company %} · {% endif %}{% if profile.company %}{{ profile.company }}{% endif %}
+                </div>
+            </a>
+            <form method="post" action="/wallet/remove/{{ profile.id }}">
+                <button class="remove" type="submit" aria-label="Remove {{ profile.name }} from wallet">Remove</button>
+            </form>
+        </div>
+        {% else %}
+        <div class="empty">
+            {% if q %}No saved cards match "{{ q }}".{% else %}Your wallet is empty.<br>Scan someone's QR code and tap <b>Save to Pulse Wallet</b> on their card.{% endif %}
+        </div>
+        {% endfor %}
+    </div>
+</body>
+</html>

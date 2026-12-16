@@ -38,3 +38,10 @@ def clean_social(value: str | None, base_url: str) -> str | None:
         return clean_web_url(v)
     v = v.lstrip("@").strip("/")
     return base_url + v if _HANDLE.match(v) else None
+
+
+def safe_next(path: str | None, default: str = "/my-card") -> str:
+    """Only allow redirects to paths on this site (blocks //evil.com style links)."""
+    if path and path.startswith("/") and not path.startswith("//") and "\\" not in path:
+        return path
+    return default
