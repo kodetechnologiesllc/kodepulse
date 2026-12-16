@@ -1,126 +1,71 @@
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from passlib.context import CryptContext
 from app.db import get_db
 from app.models.profile import Profile
+from app.security import hash_password, verify_password
+from app.templating import templates
 
 router = APIRouter()
-pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
 
-def get_password_hash(password: str) -> str:
-    return pwd_context.hash(password)
+ERRORS = {
+    "invalid": "That email or password is incorrect.",
+    "exists": "An account with that email or phone already exists.",
+    "short": "Password must be at least 8 characters.",
+    "missing": "Please fill in every field.",
+}
 
-def verify_password(plain_password: str, hashed_password: str) -> bool:
-    if not hashed_password:
-        return False
-    try:
-        return pwd_context.verify(plain_password, hashed_password)
-    except Exception:
-        return False
+
+def _page(request: Request, mode: str):
+    code = request.query_params.get("error")
+    return templates.TemplateResponse(request, "auth.html", {"mode": mode, "error": ERRORS.get(code)})
+
 
 @router.get("/register", response_class=HTMLResponse)
-def register_page():
-    return """
-    <!DOCTYPE html>
-    <html>
-    <head>
-        <title>Create Account — KODE Pulse</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <style>
-            body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #000; color: #fff; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
-            .box { width: 100%; max-width: 360px; padding: 40px 24px; }
-            h1 { font-weight: 200; letter-spacing: 2px; text-align: center; margin-bottom: 32px; }
-            input { width: 100%; padding: 14px; margin-bottom: 16px; background: #111; border: 1px solid #333; color: #fff; border-radius: 8px; box-sizing: border-box; font-size: 16px; }
-            button { width: 100%; padding: 14px; background: #fff; color: #000; border: none; border-radius: 8px; font-weight: 500; font-size: 16px; cursor: pointer; }
-            .link { text-align: center; margin-top: 20px; color: #888; font-size: 14px; }
-            a { color: #fff; }
-        </style>
-    </head>
-    <body>
-        <div class="box">
-            <h1>KODE PULSE</h1>
-            <form method="post" action="/auth/register">
-                <input type="text" name="name" placeholder="Your Name" required>
-                <input type="tel" name="phone" placeholder="Phone" required>
-                <input type="email" name="email" placeholder="Email" required>
-                <input type="password" name="password" placeholder="Password" required>
-                <button type="submit">Create Account</button>
-            </form>
-            <div class="link">Already have one? <a href="/auth/login">Log in</a></div>
-        </div>
-    </body>
-    </html>
-    """
+def register_page(request: Request):
+    return _page(request, "register")
+
 
 @router.post("/register")
-async def register(
-    name: str = Form(...),
-    phone: str = Form(...),
-    email: str = Form(...),
-    password: str = Form(...),
-    db: Session = Depends(get_db)
+def register(
+    request: Request,
+    name: str = Form(""),
+    phone: str = Form(""),
+    email: str = Form(""),
+    password: str = Form(""),
+    db: Session = Depends(get_db),
 ):
-    if db.query(Profile).filter(Profile.email == email).first():
-        return RedirectResponse(url="/auth/register", status_code=303)
-    if db.query(Profile).filter(Profile.phone == phone).first():
-        return RedirectResponse(url="/auth/register", status_code=303)
+    name, phone, email = name.strip(), phone.strip(), email.strip().lower()
+    if not (name and phone and email and password):
+        return RedirectResponse("/auth/register?error=missing", status_code=303)
+    if len(password) < 8:
+        return RedirectResponse("/auth/register?error=short", status_code=303)
 
-    hashed = get_password_hash(password)
-    user = Profile(name=name, phone=phone, email=email, hashed_password=hashed)
+    if db.query(Profile).filter((Profile.email == email) | (Profile.phone == phone)).first():
+        return RedirectResponse("/auth/register?error=exists", status_code=303)
+
+    user = Profile(name=name, phone=phone, email=email, password_hash=hash_password(password))
     db.add(user)
-    db.commit()
-    return RedirectResponse(url="/auth/login", status_code=303)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        return RedirectResponse("/auth/register?error=exists", status_code=303)
+
+    request.session["profile_id"] = user.id
+    return RedirectResponse("/my-card", status_code=303)
+
 
 @router.get("/login", response_class=HTMLResponse)
-def login_page():
-    return """
-    <!DOCTYPE html>
-    <html>
-    <head>
-        <title>Log In — KODE Pulse</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <style>
-            body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #000; color: #fff; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
-            .box { width: 100%; max-width: 360px; padding: 40px 24px; text-align: center; }
-            h1 { font-weight: 200; letter-spacing: 2px; margin-bottom: 32px; }
-            input { width: 100%; padding: 14px; margin-bottom: 16px; background: #111; border: 1px solid #333; color: #fff; border-radius: 8px; box-sizing: border-box; font-size: 16px; }
-            button { width: 100%; padding: 14px; background: #fff; color: #000; border: none; border-radius: 8px; font-weight: 500; font-size: 16px; cursor: pointer; }
-            .link { margin-top: 20px; color: #888; font-size: 14px; }
-            a { color: #fff; }
-        </style>
-    </head>
-    <body>
-        <div class="box">
-            <h1>KODE PULSE</h1>
-            <form method="post" action="/auth/login">
-                <input type="email" name="email" placeholder="Email" required>
-                <input type="password" name="password" placeholder="Password" required>
-                <button type="submit">Log In</button>
-            </form>
-            <div class="link">Don't have an account? <a href="/auth/register">Create one</a></div>
-        </div>
-    </body>
-    </html>
-    """
+def login_page(request: Request):
+    return _page(request, "login")
+
 
 @router.post("/login")
-async def login(request: Request, db: Session = Depends(get_db)):
-    try:
-        form = await request.form()
-        email = form.get("email")
-        password = form.get("password")
-
-        if not email or not password:
-            return RedirectResponse(url="/auth/login?error=invalid", status_code=303)
-
-        user = db.query(Profile).filter(Profile.email == email).first()
-        if not user or not verify_password(password, user.hashed_password or ""):
-            return RedirectResponse(url="/auth/login?error=invalid", status_code=303)
-
-        response = RedirectResponse(url="/my-card", status_code=303)
-        response.set_cookie(key="user_id", value=str(user.id), httponly=True)
-        return response
-    except Exception as e:
-        print(f"LOGIN ERROR: {type(e).__name__}: {e}")
-        return RedirectResponse(url="/auth/login?error=invalid", status_code=303)
+def login(request: Request, email: str = Form(""), password: str = Form(""), db: Session = Depends(get_db)):
+    user = db.query(Profile).filter(Profile.email == email.strip().lower()).first()
+    if not user or not verify_password(password, user.password_hash):
+        return RedirectResponse("/auth/login?error=invalid", status_code=303)
+    request.session["profile_id"] = user.id
+    return RedirectResponse("/my-card", status_code=303)

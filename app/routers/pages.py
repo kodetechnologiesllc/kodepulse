@@ -1,47 +1,95 @@
-from fastapi import APIRouter, Request, Depends
+import base64
+import io
+
+import qrcode
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+
+from app.config import settings
 from app.db import get_db
+from app.deps import get_current_profile
 from app.models.profile import Profile
+from app.security import clean_social, clean_web_url
+from app.templating import templates
 
 router = APIRouter()
 
+
+@router.get("/", response_class=HTMLResponse)
+def landing(request: Request):
+    return templates.TemplateResponse(request, "landing.html", {})
+
+
+@router.get("/health")
+def health():
+    return {"status": "KODE Pulse is running"}
+
+
+def _qr_base64(url: str) -> str:
+    qr = qrcode.QRCode(version=1, box_size=10, border=2)
+    qr.add_data(url)
+    qr.make(fit=True)
+    buf = io.BytesIO()
+    qr.make_image(fill_color="black", back_color="white").save(buf, format="PNG")
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+@router.get("/p/{profile_id}", response_class=HTMLResponse)
+def public_profile(request: Request, profile_id: int, db: Session = Depends(get_db)):
+    profile = db.query(Profile).filter(Profile.id == profile_id).first()
+    if not profile:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    base = settings.PUBLIC_BASE_URL.rstrip("/") or str(request.base_url).rstrip("/")
+    return templates.TemplateResponse(
+        request, "profile.html", {"profile": profile, "qr": _qr_base64(f"{base}/p/{profile.id}")}
+    )
+
+
 @router.get("/my-card", response_class=HTMLResponse)
-def my_card(request: Request, db: Session = Depends(get_db)):
-    user_id = request.cookies.get("user_id")
-    if not user_id:
-        return RedirectResponse(url="/auth/login", status_code=303)
+def my_card(request: Request, profile: Profile | None = Depends(get_current_profile)):
+    if not profile:
+        return RedirectResponse("/auth/login", status_code=303)
+    return templates.TemplateResponse(request, "my_card.html", {"profile": profile})
+
+
+@router.post("/my-card")
+async def update_my_card(
+    request: Request,
+    db: Session = Depends(get_db),
+    profile: Profile | None = Depends(get_current_profile),
+):
+    if not profile:
+        return RedirectResponse("/auth/login", status_code=303)
+
+    form = await request.form()
+    text = lambda key: (form.get(key) or "").strip() or None
+
+    profile.name = text("name") or profile.name
+    profile.title = text("title")
+    profile.company = text("company")
+    profile.email = (text("email") or "").lower() or None
+    profile.phone = text("phone") or profile.phone
+    profile.website = clean_web_url(form.get("website"))
+    profile.instagram = clean_social(form.get("instagram"), "https://instagram.com/")
+    profile.facebook = clean_social(form.get("facebook"), "https://facebook.com/")
+    profile.twitter = clean_social(form.get("twitter"), "https://x.com/")
+    profile.linkedin = clean_social(form.get("linkedin"), "https://linkedin.com/in/")
+    profile.bio = text("bio")
+
+    for flag in ("email", "phone", "website", "instagram", "facebook", "twitter", "linkedin", "bio"):
+        setattr(profile, f"show_{flag}", form.get(f"show_{flag}") == "on")
 
     try:
-        user = db.query(Profile).filter(Profile.id == int(user_id)).first()
-    except:
-        return RedirectResponse(url="/auth/login", status_code=303)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        return RedirectResponse("/my-card?error=taken", status_code=303)
+    return RedirectResponse("/my-card?saved=1", status_code=303)
 
-    if not user:
-        return RedirectResponse(url="/auth/login", status_code=303)
 
-    return f"""
-    <!DOCTYPE html>
-    <html>
-    <head>
-        <title>My Card — KODE Pulse</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <style>
-            body {{ font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #000; color: #fff; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }}
-            .card {{ width: 100%; max-width: 360px; padding: 40px 24px; text-align: center; }}
-            h1 {{ font-weight: 200; letter-spacing: 2px; margin-bottom: 16px; }}
-            p {{ color: #aaa; margin: 8px 0; }}
-            a {{ color: #fff; text-decoration: none; }}
-        </style>
-    </head>
-    <body>
-        <div class="card">
-            <h1>{user.name or "Your Card"}</h1>
-            <p>{user.email or ""}</p>
-            <p>{user.phone or ""}</p>
-            <br><br>
-            <a href="/auth/login">Log out</a>
-        </div>
-    </body>
-    </html>
-    """
+@router.get("/logout")
+def logout(request: Request):
+    request.session.clear()
+    return RedirectResponse("/auth/login", status_code=303)

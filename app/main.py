@@ -1,22 +1,23 @@
 from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
-from app.db import Base, engine
-from app.routers import auth, profiles, webhook, pages
+from starlette.middleware.sessions import SessionMiddleware
 
-# Create tables if they don't exist
+from app import models  # noqa: F401
+from app.config import settings
+from app.db import Base, engine
+from app.routers import auth, pages, webhook
+
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="KODE Pulse")
 
-# Include routers
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=settings.SECRET_KEY,
+    max_age=60 * 60 * 24 * 30,
+    same_site="lax",
+    https_only=settings.is_production,
+)
+
 app.include_router(auth.router, prefix="/auth", tags=["auth"])
-app.include_router(profiles.router, prefix="/api/profiles", tags=["profiles"])
 app.include_router(webhook.router, prefix="/api", tags=["webhook"])
 app.include_router(pages.router, tags=["pages"])
-
-# Optional: serve static files if you have them
-# app.mount("/static", StaticFiles(directory="static"), name="static")
-
-@app.get("/")
-def root():
-    return {"status": "KODE Pulse is running"}

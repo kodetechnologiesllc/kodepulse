@@ -1,0 +1,40 @@
+import re
+from passlib.context import CryptContext
+
+pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
+
+
+def hash_password(password: str) -> str:
+    return pwd_context.hash(password)
+
+
+def verify_password(password: str, hashed: str | None) -> bool:
+    if not hashed:
+        return False
+    try:
+        return pwd_context.verify(password, hashed)
+    except Exception:
+        return False
+
+
+_HANDLE = re.compile(r"^[A-Za-z0-9_.\-]{1,64}$")
+_HTTP_URL = re.compile(r"^https?://[^\s<>\"']+$", re.I)
+
+
+def clean_web_url(value: str | None) -> str | None:
+    v = (value or "").strip()
+    if not v:
+        return None
+    if "://" not in v:
+        v = "https://" + v
+    return v[:300] if _HTTP_URL.match(v) else None
+
+
+def clean_social(value: str | None, base_url: str) -> str | None:
+    v = (value or "").strip()
+    if not v:
+        return None
+    if "://" in v:
+        return clean_web_url(v)
+    v = v.lstrip("@").strip("/")
+    return base_url + v if _HANDLE.match(v) else None
